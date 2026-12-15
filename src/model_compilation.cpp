@@ -224,7 +224,15 @@ insert_var_index_set_dependencies(Model_Application *app, Model_Instruction *ins
 		
 		auto index_set = app->model->connections[dep.restriction.r1.connection_id]->node_index_set;
 		insert_dependency(app, instr, index_set);
+	
+	} else if(dep.variable_type == Variable_Type::connection) {
 		
+		auto index_set_id0 = app->model->connections[dep.restriction.r1.connection_id]->node_index_set;
+		auto index_set0 = app->model->index_sets[index_set_id0];
+		if(is_valid(index_set0->sub_indexed_to)) {
+			insert_dependency(app, instr, index_set0->sub_indexed_to);
+		}
+	
 	} else if(dep.is_computed_series()) {
 		
 		if(!is_valid(dep.var_id)) {

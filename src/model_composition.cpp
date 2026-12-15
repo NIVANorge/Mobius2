@@ -474,6 +474,18 @@ check_valid_distribution_of_dependencies(Model_Application *app, Math_Expr_FT *f
 				source_loc.print_error_header();
 				fatal_error("The 'is_at' expression references a 'grid1d' connection \"", conn->name, "\" over an index set \"", model->index_sets[index_set]->name, "\" that the context location of this code does not index over.");
 			}
+		} else if (dep.variable_type == Variable_Type::index_count) {
+			auto conn = model->connections[dep.other_connection];
+			if(conn->type != Connection_Type::grid1d) {
+				source_loc.print_error_header();
+				error_print("A 'count()' can only be applied to a grid1d connection.\n");
+			}
+			auto index_set0 = conn->node_index_set;
+			auto index_set1 = model->index_sets[index_set0]->sub_indexed_to;
+			if(is_valid(index_set1) && !index_set_is_contained_in(model, index_set1, allowed_index_sets)) {
+				source_loc.print_error_header();
+				fatal_error("The 'count()' expression references a 'grid1d' connection \"", conn->name, "\" over an index set \"", model->index_sets[index_set1]->name, "\" that the context location of this code does not index over.");
+			}
 		}
 		
 		if(dep.variable_type == Variable_Type::series) {

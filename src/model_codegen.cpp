@@ -607,6 +607,15 @@ put_var_lookup_indexes(Math_Expr_FT *expr, Model_Application *app, Index_Exprs &
 	if(ident->variable_type == Variable_Type::is_at)
 		return process_is_at(app, ident, index_expr);
 	
+	if(ident->variable_type == Variable_Type::index_count) {
+		
+		auto conn = app->model->connections[ident->other_connection];
+		auto index_set = conn->node_index_set;
+		delete ident;
+		
+		return app->get_index_count_code(index_set, index_expr);
+	}
+	
 	if(ident->variable_type != Variable_Type::parameter && ident->variable_type != Variable_Type::series)
 		return expr;
 	

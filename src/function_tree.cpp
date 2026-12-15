@@ -695,10 +695,25 @@ resolve_special_directive(Function_Call_AST *ast, Directive directive, Function_
 	int var_idx = arg_count == 1 ? 0 : 1;
 	if(new_fun->exprs[var_idx]->expr_type != Math_Expr_Type::identifier) {
 		new_fun->exprs[var_idx]->source_loc.print_error_header();
-		error_print("A ", fun_name, "() declaration can only be applied to a state variable or input series.\n");
+		error_print("A ", fun_name, "() declaration can only be applied to a variable identifier.\n");
 		fatal_error_trace(scope);
 	}
 	auto ident = static_cast<Identifier_FT *>(new_fun->exprs[var_idx]);
+	
+	if(directive == Directive::count) {
+		if(ident->variable_type != Variable_Type::connection) {
+			new_fun->exprs[var_idx]->source_loc.print_error_header();
+			error_print("A count() declaration can only be applied to a connection.\n");
+			fatal_error_trace(scope);
+		}
+		ident->variable_type = Variable_Type::index_count;
+		ident->value_type = Value_Type::integer;
+		new_fun->exprs.clear();
+		delete new_fun;
+		result.fun = ident;
+		return;
+	}
+	
 	bool can_series = (directive != Directive::in_flux) && (directive != Directive::out_flux) && (directive != Directive::conc);
 	bool can_param  = (directive == Directive::aggregate);
 	
