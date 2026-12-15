@@ -82,6 +82,8 @@ The module has been adapted to run on an ODE solver instead of using discrete up
 Authors: Magnus D. Norling
 """
 
+	load("stdlib/basic_math.txt", library("Response"))
+
 	par_group("Snow", snow_box) {
 		ddf_melt  : par_real("Degree-day factor for snowmelt", [m m, deg_c-1, day-1], 2.74, 0, 5, "Linear correlation between rate of snow melt and air temperature")
 		t_snow    : par_real("Temperature at which precip falls as snow", [deg_c], 0, -4, 4)
@@ -120,10 +122,8 @@ Authors: Magnus D. Norling
 	flux(snow_box.water, water_target, [m m, day-1], "Melt runoff") {
 		# NOTE: This time constant should be somewhat low since it becomes a buffer between precipitation and
 		# soil water even when there is no snow.
-		in_flux(water)+water/tc if snow < 1[m m],
-		{
-			tc := 0.1[day],
-			max(0, water - snow*snow_liq)/tc
-		}              otherwise
+		tc := 0.1[day],
+		in_flux(water)+water/tc            if snow < 1[m m],
+		max(0, water - snow*snow_liq)/tc   otherwise
 	}
 }

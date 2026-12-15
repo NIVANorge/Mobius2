@@ -1,0 +1,89 @@
+
+model("SimplyC") {
+
+	
+    sc       : index_set("Subcatchment")
+	lu       : index_set("Landscape units")
+    ac       : index_set("Age class")
+	
+	air      : compartment("Atmosphere",  sc)
+	snow_box : compartment("Snow layer",  sc, lu)
+    soil_all : compartment("Soil overall", sc, lu)
+	soil     : compartment("Soil",        sc, lu, ac)
+	gw       : compartment("Groundwater", sc)
+	river    : compartment("River",       sc)
+	
+	snow     : quantity("Snow")
+	water    : quantity("Water")
+    oc       : quantity("Organic carbon")
+	heat     : quantity("Heat energy")
+	
+	temp     : property("Temperature")
+	precip   : property("Precipitation")
+	flow     : property("Flow")
+	pet      : property("Potential evapotranspiration")
+	
+	par_group("Land cover", soil_all) {
+		lu_prop  : par_real("Land use proportions", [], 1, 0, 1)
+	}
+	
+	assert("Land use proportions must sum to 1 in each subcatchment", river.water) {
+		abs(aggregate(lu_prop) - 1) < 1e-8
+	}
+	
+	par_group("Catchment data", river) {
+		a_catch  : par_real("Catchment area", [k m 2], 51.7, 1e-6, 7e6)
+	}
+	
+	downstream : connection("Downstream")  @directed_graph { 
+		river+ out
+	} @no_cycles
+    
+    age_box : connection("Age box") @grid1d(soil, ac)
+	
+	###### Import modules
+	
+	load("modules/hbv_snow.txt",  module("HBVSnow ODE", air, snow_box, snow, water, temp, precip, loc(soil.water[age_box.top])))
+
+	#load("modules/simplyq.txt", module("SimplyQ land", soil, water, flow, pet, loc(gw.water), loc(river.water), constant(true)))
+	load("modules/simplyc_buffered.txt", module("SimplyQ soil buffered", 
+        soil, soil_all, water, flow, pet, age_box, loc(river.water), loc(gw.water))
+    )
+
+	load("modules/simplyq.txt", module("SimplyQ groundwater", gw, river, water, flow, loc(river.water), a_catch))
+
+	load("modules/simplyq.txt", module("SimplyQ river trapezoid", river, water, flow, loc(downstream)))
+	
+	load("modules/pet.txt",       module("Degree-day PET", air, soil_all, pet, temp))
+	
+	aggregation_weight(soil, gw)    { lu_prop }
+	aggregation_weight(soil, river) { lu_prop }
+	
+	# Convert mm to m^3. The framework figures out how to use a_catch to do that based on its unit.
+	unit_conversion(soil.water, river.water) { a_catch }
+	unit_conversion(gw.water, river.water)   { a_catch }
+    
+    load("modules/rivertemp_o2.txt",   module("RiverTemperature", air, soil_all, river, water, heat, temp))
+	load("modules/simplysoiltemp.txt", module("Simply soil temperature", air, soil_all, snow_box, snow, temp))
+	load("modules/simplyc.txt",	
+		#module("SimplyC land", air, soil, gw, water, oc, temp),
+		module("SimplyC river", river, gw, water, oc, temp))
+        
+    load("modules/simplyc_buffered.txt", module("SimplyC land buffered", air, soil_all, soil, gw, water, oc, temp, age_box))
+    
+    
+    
+    
+	
+	###### Set ODE solvers
+    
+    par_group("Solver step size") {
+        solver_h0    : par_real("Solver desired step", [hr], 2, 0.01, 24)
+        solver_rel_h0: par_real("Solver minimal relative step", [], 0.01, 1e-8, 0.1)
+    }
+    sol : solver("Simply solver", inca_dascru, solver_h0, solver_rel_h0)
+
+	solve(sol, soil.water, gw.water, river.water, snow_box.snow, snow_box.water)
+	
+
+}

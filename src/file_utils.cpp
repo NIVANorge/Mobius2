@@ -1,10 +1,15 @@
 
 
 #include <stdio.h>
+//#include <cstdio>
+#include <string>
 #include <locale>
 #include <codecvt>
+#include <filesystem>
+#include <system_error>
 #include "file_utils.h"
 
+/*
 FILE *
 open_file(String_View file_name, String_View mode) {
 	// Wrapper to allow for non-ascii names on Windows. Assumes file_name is UTF8 formatted.
@@ -17,6 +22,46 @@ open_file(String_View file_name, String_View mode) {
 	std::string filename8(file_name.data, file_name.count);
 	std::string mode8    (mode.data, mode.count);
 	file = fopen(filename8.data(), mode8.data());
+#endif
+
+	return file;
+}
+*/
+
+FILE *
+open_file(String_View file_name, String_View mode) {
+	// Wrapper to allow for non-ascii names on Windows. Assumes file_name is UTF8 formatted.
+	// When opening for writing/appending, missing parent folders are created first.
+	FILE *file;
+
+	bool creates_file = false;
+	for (u64 i = 0; i < mode.count; i++) {
+		if (mode.data[i] == 'w' || mode.data[i] == 'a') { creates_file = true; break; }
+	}
+
+#ifdef _WIN32
+	std::u16string filename16 = std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t>{}.from_bytes(file_name.data, file_name.data+file_name.count);
+	std::u16string mode16     = std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t>{}.from_bytes(mode.data, mode.data+mode.count);
+	std::filesystem::path path(std::wstring(filename16.begin(), filename16.end()));
+#else
+	std::string filename8(file_name.data, file_name.count);
+	std::string mode8    (mode.data, mode.count);
+	std::filesystem::path path(filename8);
+#endif
+
+	if (creates_file) {
+		std::filesystem::path dir = path.parent_path();
+		if (!dir.empty()) {
+			std::error_code ec;
+			std::filesystem::create_directories(dir, ec); // no-op if it already exists
+			if (ec) return nullptr;
+		}
+	}
+
+#ifdef _WIN32
+	file = _wfopen(path.c_str(), (wchar_t *)mode16.c_str());
+#else
+	file = fopen(path.c_str(), mode8.c_str());
 #endif
 
 	return file;
