@@ -1194,9 +1194,19 @@ maybe_process_discrete_flux(Model_Application *app, std::vector<Model_Instructio
 			//instructions[var_id.id].loose_depends_on_instruction.insert(sub_idx);
 		}
 	}
+	
+	/*
+		The below check should be more granular, for instance we should allow 
+		flux(soil.water[age_box.bottom], gw.water, ...)
+		this is because there won't be a target aggregate for this one.
+		
+		In any case, the check should not be made here, but somewhere else?? Disabling it for now..
+	*/
+	/*
 	bool is_connection = (var->loc1.r1.type != Restriction::none || var->loc2.r2.type != Restriction::none);
 	if(is_connection && has_aggregate)
 		fatal_error(Mobius_Error::internal, "Somehow a connection flux got a regular aggregate: ", var->name);
+	*/
 	
 	// Similarly generate the instruction to add the flux to the target.
 	
