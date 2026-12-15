@@ -224,7 +224,15 @@ insert_var_index_set_dependencies(Model_Application *app, Model_Instruction *ins
 		
 		auto index_set = app->model->connections[dep.restriction.r1.connection_id]->node_index_set;
 		insert_dependency(app, instr, index_set);
+	
+	} else if(dep.variable_type == Variable_Type::connection) {
 		
+		auto index_set_id0 = app->model->connections[dep.restriction.r1.connection_id]->node_index_set;
+		auto index_set0 = app->model->index_sets[index_set_id0];
+		if(is_valid(index_set0->sub_indexed_to)) {
+			insert_dependency(app, instr, index_set0->sub_indexed_to);
+		}
+	
 	} else if(dep.is_computed_series()) {
 		
 		if(!is_valid(dep.var_id)) {
@@ -1186,9 +1194,19 @@ maybe_process_discrete_flux(Model_Application *app, std::vector<Model_Instructio
 			//instructions[var_id.id].loose_depends_on_instruction.insert(sub_idx);
 		}
 	}
+	
+	/*
+		The below check should be more granular, for instance we should allow 
+		flux(soil.water[age_box.bottom], gw.water, ...)
+		this is because there won't be a target aggregate for this one.
+		
+		In any case, the check should not be made here, but somewhere else?? Disabling it for now..
+	*/
+	/*
 	bool is_connection = (var->loc1.r1.type != Restriction::none || var->loc2.r2.type != Restriction::none);
 	if(is_connection && has_aggregate)
 		fatal_error(Mobius_Error::internal, "Somehow a connection flux got a regular aggregate: ", var->name);
+	*/
 	
 	// Similarly generate the instruction to add the flux to the target.
 	
