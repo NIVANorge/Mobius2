@@ -1,0 +1,153 @@
+
+
+module("SimplyQ soil buffered", version(0, 0, 0),
+	
+	soil : compartment,
+    soil_all : compartment,
+	water : quantity,
+    flow : property,
+    pet : property,
+    
+    age_box : connection,
+    
+    runoff_target : loc,
+    gw_water : loc,
+) {
+    load("stdlib/basic_math.txt", library("Response"))
+	
+    par_group("Hydrology general", soil_all) {
+        bfi    : par_real("Baseflow index", [],                        0.6,  0,    1, "Proportion of runoff that goes to the groundwater")
+        #qqinfl : par_real("Quick flow inflection point", [m m, day-1], 160, 20,  2000)
+        pwp    : par_real("Permanent wilting point as fraction of field capacity", [], 0.5, 0, 1, "Fraction of fc at where no evapotranspiration is possible")
+    }
+	
+	par_group("Hydrology land", soil_all) {
+		fc     : par_real("Field capacity", [m m],                     120,  0, 1000, "The retention volume below which no runoff occurs.")
+		tc_s   : par_real("Soil water time constant", [day],             2,  1,   40)
+	}
+	
+	var(soil.water, [m m], "Soil water volume")  @initial { fc / count(age_box) }
+	
+    #flux(soil.water, runoff_target, [m m, day-1], "Quick flow") {
+    #    drylim := 0.9,		# Could be a parameter. Stops quick flow below drylim*fc
+    #    q_in   := in_flux(water)->>,
+    #    q_in * s_response(water, drylim*fc, fc, 0, 1) * atan(q_in/qqinfl)*2/pi
+    #}
+    
+    water_epsilon : constant("Water epsilon", [m m], 0.01)
+    etp_epsilon : constant("ETP epsilon", [m m], 1)
+	
+    # TODO: How best distribute ETP across boxes?
+    # TODO: In the least it should draw from lower boxes if the top one is empty.
+    
+    flux(soil.water[age_box.top], out, [m m, day-1], "Evapotranspiration") {
+        # Smoothly turn the etp on when water level is between permanent wilting point and field capacity.
+        fac1 := s_response(soil_all.vol, pwp*fc, max(pwp*fc, fc), 0, 1),
+        fac2 := s_response(soil.water[age_box.top], 0[m m], etp_epsilon, 0, 1),
+        soil_all.pet*fac1*fac2
+    } @no_carry   # Don't carry dissolved substances in the evapotranspiration
+    
+    /*
+    flux(soil.water, out, [m m, day-1], "Evapotranspiration") {
+        # Smoothly turn the etp on when water level is between permanent wilting point and field capacity.
+        fac1 := s_response(soil_all.vol, pwp*fc, max(pwp*fc, fc), 0, 1),
+        soil_all.pet*fac1/count(age_box)
+    } @no_carry   # Don't carry dissolved substances in the evapotranspiration
+    */
+    
+    vol : property("Volume")
+    var(soil_all.vol, [m m], "Soil water volume") {
+        aggregate(soil.water)
+    } @no_store
+	
+	var(soil_all.flow, [m m, day -1], "Soil water flow") {
+		rate := (vol - fc)/tc_s,
+		s_response(vol, fc, 1.01*fc, 0, rate) # smoothly turn the flow rate on between water volumes of fc and 1.01*fc
+	}
+    
+    flux(soil.water, soil.water[age_box.below], [m m, day-1], "Soil throughflow") {
+        s_response(water, 0[m m], water_epsilon, 0[m m, day-1], soil_all.flow)
+		#cap := fc/count(age_box),
+        #fac1 := s_response(water, 0[m m], water_epsilon, 0, 1),
+        #fac2 := s_response(water[age_box.below]/cap, 0.95, 1, 1, 0),
+		#soil_all.flow * fac1 * fac2
+    }
+    
+    # TODO: Maybe add overspill from earlier boxes when flow rate (or infiltration rate) is high.
+	
+    
+    #TODO: Mobius internal error: This is counted as a connection flux, so it doesn't like that it gets a regular aggregate ( to the river or gw ). This should not be an issue for a flux of this type because it doesn't have a connection aggregate, at least not to the target (and probably not at all, but that isn't important).
+	runoff :
+	flux(soil.water[age_box.bottom], runoff_target, [m m, day-1], "Soil runoff")            {   soil_all.flow * (1 - bfi)   }
+	
+	flux(soil.water[age_box.bottom], gw_water, [m m, day-1], "Recharge")                    {   soil_all.flow * bfi   }
+}
+
+module("SimplyC land buffered", version(0, 0, 0),
+    air   : compartment,
+    soil_all : compartment,
+	soil  : compartment,
+	gw    : compartment,
+	water : quantity,
+	oc    : quantity,
+	temp  : property,
+    age_box : connection,
+) {
+    load("stdlib/basic_math.txt", library("Response"), library("Basic"))
+	
+	so4   : property("SO4 deposition")
+	
+	var(air.so4, [m g, l-1])
+	
+	par_group("DOC general") {
+		kt1        : par_real("Soil temperature DOC creation linear coefficient", [deg_c-1], 0, 0, 0.1)
+		kt2        : par_real("Soil temperature DOC creation second-order coefficient", [deg_c-2], 0, 0, 0.1)
+		kso4       : par_real("Soil DOC linear SO4 dependence", [l, m g-1], 0, 0, 0.1)
+		cdoc       : par_real("Baseline soil DOC dissolution rate", [m g, l-1, day-1], 1, 0, 10, "Only used if the soil DOC computation type is dynamic.")
+		soildoc_type : par_enum("Soil DOC computation type", equilibrium) { const equilibrium dynamic }
+		gwdoc_type : par_enum("Groundwater DOC computation type", soil_avg) { const soil_avg mass_bal }
+	}
+	
+	par_group("DOC land", soil) {
+		basedoc    : par_real("Baseline soil DOC concentration", [m g, l-1], 10, 0, 100, "Soil water equilibrium DOC concentration when temperature is 0°C and there is no SO4.")
+	}
+	
+	par_group("DOC deep soil", gw) {
+		gwdochl    : par_real("Groundwater DOC half-life", [day], 80, 1, 500, "Half life of decay rate if groundwater DOC follows mass balance.")
+		gwdocconc  : par_real("Groundwater DOC concentration", [m g, l-1], 3, 0, 20, "Concentration if groundwater DOC is set to be constant.")
+	}
+	
+	var(soil.water.oc, [k g, k m -2], [m g, l-1], "Soil water DOC")
+		@initial_conc { basedoc }
+		@override_conc {
+			basedoc                                                     if soildoc_type.const,
+			max(0, basedoc*(1 + (kt1 + kt2*soil_all.temp)*soil_all.temp - kso4*air.so4))  if soildoc_type.equilibrium,
+			no_override                                                 otherwise
+		}
+    
+    # TODO: Oooops, Mobius2 bug! The conc() makes it forget about the restriction [age_box.bottom]
+    bottom_conc : property("DOC conc of old water")
+    var(soil_all.bottom_conc, [m g, l-1]) {
+        #conc(soil.water.oc[age_box.bottom])
+        safe_divide(soil.water.oc[age_box.bottom], soil.water[age_box.bottom])->>
+    }
+		
+	var(gw.water.oc,   [k g, k m -2], [m g, l-1], "Deep soil DOC")
+		@initial_conc {
+			gwdocconc                       if gwdoc_type.const | gwdoc_type.mass_bal,
+			aggregate(soil_all.bottom_conc) otherwise
+		} @override_conc {
+			gwdocconc                       if gwdoc_type.const,
+			aggregate(soil_all.bottom_conc)  if gwdoc_type.soil_avg,
+			no_override                     otherwise
+		}
+	
+	flux(out, soil.water.oc, [k g, k m-2, day-1], "Soil DOC production") {  max(0, water*cdoc*(1 + (kt1 + kt2*soil_all.temp)*soil_all.temp - kso4*air.so4))  }
+	
+	flux(soil.water.oc, out, [k g, k m-2, day-1], "Soil DOC mineralization+resorption") {  oc * (cdoc / basedoc)  } @no_carry
+	
+	flux(gw.water.oc, out, [k g, k m-2, day-1], "Deep soil DOC mineralization") {
+		rate := hl_to_rate(gwdochl),
+		oc * rate
+	} @no_carry
+}

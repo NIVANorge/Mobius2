@@ -43,7 +43,9 @@ model("Another simple") {
 		}
 		
 		var(a.salin, [], "Salinity") {
-			max(0, salin_in + s*p2)
+			#max(0, salin_in + s*p2)
+			
+			count(vert)
 		}
 	}
 }
