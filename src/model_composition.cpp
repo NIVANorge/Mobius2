@@ -227,6 +227,10 @@ find_identifier_flags(Model_Application *app, Math_Expr_FT *expr, Code_Special_L
 					if(is_valid(looked_up_by))
 						agg_data.push_back(looked_up_by);
 				} else if (ident->is_computed_series()) {
+					if(is_valid(ident->restriction.r1.connection_id)) {
+						ident->source_loc.print_error_header();
+						fatal_error("It is not supported to use 'aggregate()' on a variable with a bracketed restriction.");
+					}
 					auto &agg_data = specials->aggregates[ident->var_id][std::make_pair(lookup_compartment, lookup_indexes)];
 					if(is_valid(looked_up_by))
 						agg_data.push_back(looked_up_by);
@@ -236,7 +240,7 @@ find_identifier_flags(Model_Application *app, Math_Expr_FT *expr, Code_Special_L
 					fatal_error(Mobius_Error::internal, "aggregate() is not implemented for input series.");
 				} else
 					fatal_error(Mobius_Error::internal, "Got an aggregate() for an unexpected variable type.");
-			}	
+			}
 		}
 	}
 }

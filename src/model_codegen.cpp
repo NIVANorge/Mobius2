@@ -638,9 +638,9 @@ put_var_lookup_indexes(Math_Expr_FT *expr, Model_Application *app, Index_Exprs &
 
 			put_var_lookup_indexes_basic(ident, app, new_indexes);
 			
-			// If there is an existing condition, it will enclose the entire expression, so we don't need to check for it again.	
+			// If there is an existing condition, it will enclose the entire expression, so we don't need to check for it again.
 			if(!context_instr || !give_the_same_condition(app, &context_instr->restriction, &res)) {
-				return make_restriction_condition(app, ident, make_literal((double)0.0), res, index_expr); // Important not to use new_indexes here..						
+				return make_restriction_condition(app, ident, make_literal((double)0.0), res, index_expr); // Important not to use new_indexes here..
 			}
 			
 			return ident;
@@ -916,9 +916,9 @@ generate_external_computation_code(Model_Application *app, External_Computation_
 		
 		if(arg.restriction.r1.type != Restriction::none) {
 			if(
-				!is_valid(source_compartment) || 
+				!is_valid(source_compartment) ||
 				!is_valid(target_compartment) ||
-				arg.restriction.r1.type != Restriction::below || 
+				arg.restriction.r1.type != Restriction::below ||
 				arg.restriction.r1.connection_id != connection_id ||
 				!arg.is_computed_series()
 			)
