@@ -19,8 +19,16 @@ def r2(sim, obs) :
 	return pearson(sim, obs)**2
 
 def nash_sutcliffe(sim, obs) :
+	# Only the pairs where both sim and obs are finite count, in the numerator
+	# and in the denominator alike. Otherwise a missing sim value drops its
+	# residual but keeps its observation in the mean and the variance.
+	sim = np.asarray(sim, dtype=float)
+	obs = np.asarray(obs, dtype=float)
+	keep = np.isfinite(sim) & np.isfinite(obs)
+	s = sim[keep]
+	o = obs[keep]
 	
-	return 1 - (np.nansum((sim - obs)**2) / np.nansum((np.nanmean(obs) - obs)**2))
+	return 1 - (np.sum((s - o)**2) / np.sum((o - np.mean(o))**2))
 
 def kling_gupta(sim0, obs) :
 	
