@@ -10,6 +10,8 @@ The doc string
 	
 	i : index_set("I") [ 10 ]
 	
+	j : index_set("J") [ 2 ]
+	
 	par_group("System") {
 		
 		par_datetime("Start date") 
@@ -22,13 +24,20 @@ The doc string
 	
 	module("So simple", version(2, 0, 0)) {
 		
-		par_group("Test") {
+		par_group("R", i, j) {
 			
-			par_real("B") 
-			[ 0.5 ]
-			
-			par_real("Salin variability") 
-			[ 0.1 ]
+			par_real("Init S") [
+				0 0 
+				1 0 
+				2 0 
+				3 0 
+				4 0 
+				5 0 
+				6 0 
+				7 0 
+				8 0 
+				9 0 
+			]
 		
 		}
 	

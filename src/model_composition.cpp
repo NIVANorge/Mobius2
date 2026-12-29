@@ -1782,15 +1782,14 @@ Model_Application::compose_and_resolve() {
 		
 		if(!is_below && !is_valid(var->loc2.r1.connection_id)) {
 			
-			/*
+			
 			if(is_valid(var->loc2.r1.connection_id)) {
 				// NOTE: This could happen if it is a located connection like "water[vert.top]". TODO: Make it possible to support this.
 				auto &loc = model->fluxes[as<State_Var::Type::declared>(var)->decl_id]->source_loc;
 				loc.print_error_header(Mobius_Error::model_building);
 				fatal_error("This flux would need a regular aggregate, but that is not currently supported for fluxes with a connection target.");
 			}
-			*/
-			
+						
 			//specials.aggregates[var_id].first.insert(var->loc2.first());
 			specials.aggregates[var_id][std::make_pair(var->loc2.first(), max_target_indexes)]; //NOTE: This creates an entry
 		}

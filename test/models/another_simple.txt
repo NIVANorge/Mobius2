@@ -3,16 +3,45 @@
 model("Another simple") {
 	
 	i : index_set("I")
+	j : index_set("J")
 	
-	a : compartment("A", i)
+	b : compartment("B")
+	a : compartment("A", j, i)
+	c : compartment("C", j)
 	
 	salin_in : property("Salinity input")
 	salin : property("Salinity")
 	
+	r : quantity("R")
+	s : quantity("S")
+	
 	vert : connection("Vertical") @grid1d(a, i)
 	
 	module("So simple", version(2, 0, 0)) {
+	
+		par_group("R", a) {
+			init_s : par_real("Init S", [], 0)
+		}
+	
+		var(a.r, [], "A R") @initial { 1 }
+		var(a.r.s, [], [], "A R S") @initial {
+			init_s
+		}
 		
+		p : property("P")
+		
+		var(c.p, []) {
+			conc(a.r.s[vert.bottom])
+		}
+		
+		var(b.p, []) {
+			#aggregate(c.p)
+			aggregate(conc(a.r.s[vert.bottom]))
+		}
+		
+		
+		
+		/*
 		par_group("Test") {
 			b : par_real("B", [day-1], 0.01, 0, 0.2, "Frequency of variability of random perturbation")
 			s : par_real("Salin variability", [], 0.3, 0, 4, "Amplitude of salinity random variability")
@@ -47,5 +76,6 @@ model("Another simple") {
 			
 			count(vert)
 		}
+		*/
 	}
 }

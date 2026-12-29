@@ -7,6 +7,7 @@ module("SimplyQ soil buffered", version(0, 0, 0),
 	water : quantity,
     flow : property,
     pet : property,
+    stor_ex : property,
     
     age_box : connection,
     
@@ -59,9 +60,13 @@ module("SimplyQ soil buffered", version(0, 0, 0),
     var(soil_all.vol, [m m], "Soil water volume") {
         aggregate(soil.water)
     } @no_store
+    
+    var(soil_all.stor_ex, [m m]) {
+        vol - fc
+    }
 	
 	var(soil_all.flow, [m m, day -1], "Soil water flow") {
-		rate := (vol - fc)/tc_s,
+		rate := stor_ex/tc_s,
 		s_response(vol, fc, 1.01*fc, 0, rate) # smoothly turn the flow rate on between water volumes of fc and 1.01*fc
 	}
     
@@ -91,6 +96,7 @@ module("SimplyC land buffered", version(0, 0, 0),
 	water : quantity,
 	oc    : quantity,
 	temp  : property,
+    stor_ex : property,
     age_box : connection,
 ) {
     load("stdlib/basic_math.txt", library("Response"), library("Basic"))
@@ -108,8 +114,11 @@ module("SimplyC land buffered", version(0, 0, 0),
 		gwdoc_type : par_enum("Groundwater DOC computation type", soil_avg) { const soil_avg mass_bal }
 	}
 	
-	par_group("DOC land", soil) {
+	par_group("DOC land", soil_all) {
 		basedoc    : par_real("Baseline soil DOC concentration", [m g, l-1], 10, 0, 100, "Soil water equilibrium DOC concentration when temperature is 0°C and there is no SO4.")
+        
+        f_pot : par_real("Riparian DOC potential increase during dryness", [], 1, 0, 3)
+        k_pot : par_real("Riparian DOC buildup and depletion time scale", [day], 2, 0.5, 20)
 	}
 	
 	par_group("DOC deep soil", gw) {
@@ -125,11 +134,9 @@ module("SimplyC land buffered", version(0, 0, 0),
 			no_override                                                 otherwise
 		}
     
-    # TODO: Oooops, Mobius2 bug! The conc() makes it forget about the restriction [age_box.bottom]
     bottom_conc : property("DOC conc of old water")
     var(soil_all.bottom_conc, [m g, l-1]) {
-        #conc(soil.water.oc[age_box.bottom])
-        safe_divide(soil.water.oc[age_box.bottom], soil.water[age_box.bottom])->>
+        conc(soil.water.oc[age_box.bottom])
     }
 		
 	var(gw.water.oc,   [k g, k m -2], [m g, l-1], "Deep soil DOC")
@@ -141,8 +148,34 @@ module("SimplyC land buffered", version(0, 0, 0),
 			aggregate(soil_all.bottom_conc)  if gwdoc_type.soil_avg,
 			no_override                     otherwise
 		}
+        
+    var(soil_all.oc, [m g, l-1], "Riparian potential")
+    
+    flux(out, soil_all.oc, [m g, l-1, day-1], "Riparian potential increase") {
+        f := min(1, (f_pot-1)*((kt1 + kt2*soil_all.temp)*soil_all.temp - kso4*air.so4)),
+        cmax := f*basedoc,
+        (cmax - oc)/k_pot
+    }
+    
+    
+    flux(soil_all.oc, out, [m g, l-1, day-1], "Riparian potential depletion") {
+        exc := max(stor_ex, 0),
+        oc*exc/(soil.water[age_box.bottom]*k_pot)
+    }
+    
+    flux(out, soil.water.oc[age_box.bottom], [k g, k m-2, day-1], "Riparian extra DOC") {
+       exc := max(soil_all.stor_ex, 0),
+       soil_all.oc*exc/k_pot->>
+    }
 	
-	flux(out, soil.water.oc, [k g, k m-2, day-1], "Soil DOC production") {  max(0, water*cdoc*(1 + (kt1 + kt2*soil_all.temp)*soil_all.temp - kso4*air.so4))  }
+	flux(out, soil.water.oc, [k g, k m-2, day-1], "Soil DOC production") {
+        #c0 := {
+        #    cdoc*(1 + ex_incr*max(soil_all.stor_ex, 0)) if is_at[age_box.bottom],
+        #    cdoc otherwise
+        #},
+        c0 := cdoc,
+        max(0, water*c0*(1 + (kt1 + kt2*soil_all.temp)*soil_all.temp - kso4*air.so4))
+    }
 	
 	flux(soil.water.oc, out, [k g, k m-2, day-1], "Soil DOC mineralization+resorption") {  oc * (cdoc / basedoc)  } @no_carry
 	

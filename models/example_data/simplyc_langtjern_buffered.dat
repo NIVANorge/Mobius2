@@ -150,7 +150,7 @@ TODO: description
 		par_group("Soil temperature general") {
 			
 			par_real("Snow depth / soil temperature factor") 
-			[ -0.2 ]
+			[ -0.42266214297383 ]
 			
 			par_real("Initial soil temperature") 
 			[ 10 ]
@@ -160,50 +160,7 @@ TODO: description
 		par_group("Soil temperature land", lu) {
 			
 			par_real("Soil thermal conductivity / specific heat capacity") 
-			[ 0.03 ]
-		
-		}
-	
-	}
-	
-	module("SimplyC land", version(1, 0, 1)) {
-		
-		par_group("DOC general") {
-			
-			par_real("Baseline soil DOC dissolution rate") 
-			[ 100 ]
-			
-			par_real("Soil temperature DOC creation linear coefficient") 
-			[ 0.0192699922622986 ]
-			
-			par_real("Soil DOC linear SO4 dependence") 
-			[ 0.076 ]
-			
-			par_real("Soil temperature DOC creation second-order coefficient") 
-			[ 0.00276834666700925 ]
-			
-			par_enum("Soil DOC computation type") 
-			[ equilibrium ]
-			
-			par_enum("Groundwater DOC computation type") 
-			[ soil_avg ]
-		
-		}
-		
-		par_group("DOC land", lu) {
-			
-			par_real("Baseline soil DOC concentration") 
-			[ 11.5 ]
-		
-		}
-		
-		par_group("DOC deep soil") {
-			
-			par_real("Groundwater DOC half-life") 
-			[ 80 ]
-			
-			par_real("Groundwater DOC concentration") 
-			[ 3 ]
+			[ 0.0506907056861702 ]
 		
 		}
 	
@@ -292,7 +249,7 @@ TODO: description
 		par_group("Hydrology general", sc, lu) {
 			
 			par_real("Baseflow index") [
-				0.2 
+				0.1 
 			]
 			
 			par_real("Permanent wilting point as fraction of field capacity") [
@@ -346,16 +303,16 @@ TODO: description
 		par_group("DOC general") {
 			
 			par_real("Soil temperature DOC creation linear coefficient") 
-			[ 0.055 ]
+			[ 0.0313537053346268 ]
 			
 			par_real("Soil temperature DOC creation second-order coefficient") 
-			[ 0 ]
+			[ 0.00128495555047741 ]
 			
 			par_real("Soil DOC linear SO4 dependence") 
-			[ 0.003 ]
+			[ 0.0541477942686063 ]
 			
 			par_real("Baseline soil DOC dissolution rate") 
-			[ 2 ]
+			[ 0.841883568713097 ]
 			
 			par_enum("Soil DOC computation type") 
 			[ dynamic ]
@@ -365,11 +322,10 @@ TODO: description
 		
 		}
 		
-		par_group("DOC land", sc, lu, ac) {
+		par_group("DOC land", lu) {
 			
-			par_real("Baseline soil DOC concentration") [
-				10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 10 
-			]
+			par_real("Baseline soil DOC concentration") 
+			[ 11.1034624188562 ]
 		
 		}
 		

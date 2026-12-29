@@ -22,6 +22,8 @@ model("SimplyC") {
 	precip   : property("Precipitation")
 	flow     : property("Flow")
 	pet      : property("Potential evapotranspiration")
+    
+    stor_ex  : property("Storage excess")
 	
 	par_group("Land cover", soil_all) {
 		lu_prop  : par_real("Land use proportions", [], 1, 0, 1)
@@ -47,7 +49,7 @@ model("SimplyC") {
 
 	#load("modules/simplyq.txt", module("SimplyQ land", soil, water, flow, pet, loc(gw.water), loc(river.water), constant(true)))
 	load("modules/simplyc_buffered.txt", module("SimplyQ soil buffered", 
-        soil, soil_all, water, flow, pet, age_box, loc(river.water), loc(gw.water))
+        soil, soil_all, water, flow, pet, stor_ex, age_box, loc(river.water), loc(gw.water))
     )
 
 	load("modules/simplyq.txt", module("SimplyQ groundwater", gw, river, water, flow, loc(river.water), a_catch))
@@ -69,9 +71,10 @@ model("SimplyC") {
 		#module("SimplyC land", air, soil, gw, water, oc, temp),
 		module("SimplyC river", river, gw, water, oc, temp))
         
-    load("modules/simplyc_buffered.txt", module("SimplyC land buffered", air, soil_all, soil, gw, water, oc, temp, age_box))
+        
+    load("modules/simplyc_buffered.txt", module("SimplyC land buffered", air, soil_all, soil, gw, water, oc, temp, stor_ex, age_box))
     
-    
+    solve(sol, soil_all.oc)
     
     
 	
